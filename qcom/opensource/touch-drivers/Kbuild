@@ -149,11 +149,19 @@ endif
 
 ifeq ($(TOUCHSCREEN_NT36xxx_HOSTDL_SPI), y)
 	ccflags-y += -DCONFIG_TOUCHSCREEN_NVT_DEBUG_FS
+ifeq ($(TARGET_PRODUCT), yupei)
+	nt36532_touch-y := \
+		 ./p82/nt36532/nt36xxx.o \
+		 ./p82/nt36532/nt36xxx_fw_update.o \
+		 ./p82/nt36532/nt36xxx_ext_proc.o \
+		 ./p82/nt36532/nt36xxx_mp_ctrlram.o
+else
 	nt36532_touch-y := \
 		 ./nt36532/nt36xxx.o \
 		 ./nt36532/nt36xxx_fw_update.o \
 		 ./nt36532/nt36xxx_ext_proc.o \
 		 ./nt36532/nt36xxx_mp_ctrlram.o
+endif
 	obj-$(CONFIG_MSM_TOUCH) += nt36532_touch.o
 endif
 
