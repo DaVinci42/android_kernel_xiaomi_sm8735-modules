@@ -102,6 +102,10 @@ struct mi_dsi_panel_cfg {
 	int esd_err_irq;
 	int esd_err_irq_flags;
 	bool esd_err_enabled;
+	int esd_err_irq_gpio_second;
+	int esd_err_irq_second;
+	int esd_err_irq_flags_second;
+	bool esd_err_enabled_second;
 	bool panel_build_id_read_needed;
 
 	/* brightness control */
@@ -205,6 +209,7 @@ struct mi_dsi_panel_cfg {
 	void (*mi_display_gesture_cb)(void);
 	bool fp_unlock_success;
 	u8 o3_dbv_param[2];
+	bool multi_timing_enable;
 };
 
 struct panel_batch_info {
@@ -389,5 +394,9 @@ bool is_hbm_fod_on(struct dsi_panel *panel);
 int mi_dsi_panel_gamma_by_temper_comp(struct dsi_panel *panel, int temp_val);
 int mi_dsi_panel_gamma_by_temper_comp_locked(struct dsi_panel *panel,
 					     int temp_val);
+
+int mi_dsi_panel_parse_timing_fps_params(struct dsi_panel *panel, struct dsi_display_mode *mode, struct dsi_parser_utils *utils);
+
+int mi_dsi_panel_tigger_dimming_delayed_work(struct dsi_panel *panel);
 
 #endif /* _MI_DSI_PANEL_H_ */

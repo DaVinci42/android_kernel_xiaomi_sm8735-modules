@@ -16,6 +16,7 @@
 #include "mi_disp_print.h"
 #include "mi_dsi_display.h"
 #include "mi_disp_feature.h"
+#include "mi_backlight_ktz8866.h"
 
 #define to_disp_display(d) dev_get_drvdata(d)
 
@@ -455,7 +456,23 @@ static DEVICE_ATTR_RO(hw_vsync_info);
 static DEVICE_ATTR_RO(cell_id);
 static DEVICE_ATTR_RW(disp_count);
 static DEVICE_ATTR_RO(flatmode_check);
+static ssize_t ktz8866_reg_rw_store(struct device *device,
+		struct device_attribute *attr, const char *buf, size_t count)
+{
+	struct disp_display *dd_ptr = to_disp_display(device);
+	if (dd_ptr->intf_type == MI_INTF_DSI) {
+		struct ktz8866_config ktz_config;
+		sscanf(buf, "%d %d %x %x", &ktz_config.mode, &ktz_config.ktz8866_id, &ktz_config.reg, &ktz_config.value);
+		mi_ktz8866_set_mode(&ktz_config);
+	} else {
+		DISP_ERROR("Unsupported display(%s intf)\n",
+			get_disp_intf_type_name(dd_ptr->intf_type));
+	}
+	return count;
+}
+
 static DEVICE_ATTR_RO(fullscreen_aod_status);
+static DEVICE_ATTR_WO(ktz8866_reg_rw);
 
 static struct attribute *disp_feature_attrs[] = {
 	&dev_attr_disp_param.attr,
@@ -472,6 +489,7 @@ static struct attribute *disp_feature_attrs[] = {
 	&dev_attr_disp_count.attr,
 	&dev_attr_flatmode_check.attr,
 	&dev_attr_fullscreen_aod_status.attr,
+	&dev_attr_ktz8866_reg_rw.attr,
 	NULL
 };
 

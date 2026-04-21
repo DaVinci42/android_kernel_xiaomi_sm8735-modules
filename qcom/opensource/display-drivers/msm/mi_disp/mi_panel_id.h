@@ -26,6 +26,8 @@
 #define O11U_42_02_0A_PANEL_ID 0x4F3131550042020A
 #define O10U_42_02_0A_PANEL_ID 0x4F3130550042020A
 #define O10U_36_02_0B_PANEL_ID 0x4F3130550036020B
+#define P82_42_02_0A_PANEL_ID  0x005038320042020A
+#define P82_35_02_0B_PANEL_ID  0x005038320035020B
 /* PA: Primary display, First selection screen
  * PB: Primary display, Second selection screen
  * SA: Secondary display, First selection screen
@@ -41,6 +43,8 @@ enum mi_project_panel_id {
 	O11U_PANEL_PA,
 	O10U_PANEL_PA,
 	O10U_PANEL_PB,
+	P82_PANEL_PA,
+	P82_PANEL_PB,
 	PANEL_ID_MAX
 };
 
@@ -126,6 +130,10 @@ static inline enum mi_project_panel_id mi_get_panel_id(u64 mi_panel_id)
 		return O10U_PANEL_PA;
 	case O10U_36_02_0B_PANEL_ID:
 		return O10U_PANEL_PB;
+	case P82_42_02_0A_PANEL_ID:
+		return P82_PANEL_PA;
+	case P82_35_02_0B_PANEL_ID:
+		return P82_PANEL_PB;
 	default:
 		return PANEL_ID_INVALID;
 	}
@@ -150,6 +158,10 @@ static inline const char *mi_get_panel_id_name(u64 mi_panel_id)
 		return "O10U_PANEL_PA";
 	case O10U_PANEL_PB:
 		return "O10U_PANEL_PB";
+	case P82_PANEL_PA:
+		return "P82_PANEL_PA";
+	case P82_PANEL_PB:
+		return "P82_PANEL_PB";
 	default:
 		return "unknown";
 	}
@@ -190,5 +202,16 @@ static inline bool is_use_nvt_dsc_config(u64 mi_panel_id)
 
 enum mi_project_panel_id mi_get_panel_id_by_dsi_panel(struct dsi_panel *panel);
 enum mi_project_panel_id mi_get_panel_id_by_disp_id(int disp_id);
+
+static inline bool is_use_nt36532_dsc_config(u64 mi_panel_id)
+{
+	switch (mi_panel_id) {
+	case P82_42_02_0A_PANEL_ID:
+	case P82_35_02_0B_PANEL_ID:
+		return true;
+	default:
+		return false;
+	}
+}
 
 #endif /* _MI_PANEL_ID_H_ */

@@ -7314,8 +7314,23 @@ void sde_encoder_kickoff(struct drm_encoder *drm_enc, bool config_changed)
 		adj_mode.dsi_mode_flags & DSI_MODE_FLAG_VRR) {
 
 		if(mi_get_panel_id_by_dsi_panel(dsi_display->panel) == O10U_PANEL_PA ||
-		   mi_get_panel_id_by_dsi_panel(dsi_display->panel) == O10U_PANEL_PB) {
+		   mi_get_panel_id_by_dsi_panel(dsi_display->panel) == O10U_PANEL_PB ||
+		   mi_get_panel_id_by_dsi_panel(dsi_display->panel) == P82_PANEL_PA ||
+		   mi_get_panel_id_by_dsi_panel(dsi_display->panel) == P82_PANEL_PB) {
 			mutex_lock(&dsi_display->panel->panel_lock);
+			sde_encoder_vid_wait_for_active(drm_enc);
+		}
+	}
+
+	if (dsi_display && dsi_display->panel &&
+	    (mi_get_panel_id_by_dsi_panel(dsi_display->panel) == P82_PANEL_PA ||
+	     mi_get_panel_id_by_dsi_panel(dsi_display->panel) == P82_PANEL_PB) &&
+	    (adj_mode.dsi_mode_flags & DSI_MODE_FLAG_VRR)) {
+		if (dsi_display->panel->mi_cfg.last_refresh_rate == 60 && adj_mode.timing.refresh_rate != 120) {
+			int rc = dsi_panel_tx_cmd_set(dsi_display->panel, DSI_CMD_SET_DISP_PEN_CLEAR, false);
+			if (rc)
+				pr_err("Failed to send DSI_CMD_SET_DISP_PEN_CLEAR command\n");
+			sde_encoder_wait_for_event(drm_enc, MSM_ENC_VBLANK);
 			sde_encoder_vid_wait_for_active(drm_enc);
 		}
 	}
@@ -7354,6 +7369,12 @@ void sde_encoder_kickoff(struct drm_encoder *drm_enc, bool config_changed)
 				is_aod_and_panel_initialized(dsi_display->panel)) {
 				mi_disp_lhbm_fod_allow_tx_lhbm(dsi_display, true);
 			}
+		} else if (mi_get_panel_id_by_dsi_panel(dsi_display->panel) == P82_PANEL_PA ||
+			   mi_get_panel_id_by_dsi_panel(dsi_display->panel) == P82_PANEL_PB) {
+			int rc = dsi_panel_tx_cmd_set(dsi_display->panel, DSI_CMD_SET_TIMING_VIDEO_SWITCH, false);
+			if (rc)
+				pr_err("Failed to send DSI_CMD_SET_TIMING_VIDEO_SWITCH command\n");
+			mutex_unlock(&dsi_display->panel->panel_lock);
 		}
 	}
 #endif

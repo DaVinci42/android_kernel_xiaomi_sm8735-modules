@@ -32,6 +32,7 @@
 #include "dsi_display.h"
 #include "mi_panel_id.h"
 #include "mi_disp_lhbm.h"
+#include "mi_backlight_ktz8866.h"
 
 #endif
 
@@ -416,6 +417,10 @@ static int dsi_panel_power_on(struct dsi_panel *panel)
 					 mi_get_panel_id_by_dsi_panel(panel) == O10U_PANEL_PB)) {
 			DSI_INFO("mi_dsi_pwr_enable_vregs for TP gesture mode\n");
 			mi_dsi_pwr_enable_vregs(&panel->power_info, true, 2);
+		} else if (panel->mi_cfg.tddi_gesture_flag &&
+					(mi_get_panel_id_by_dsi_panel(panel) == P82_PANEL_PA ||
+					 mi_get_panel_id_by_dsi_panel(panel) == P82_PANEL_PB)) {
+			DSI_INFO("mi_dsi_pwr_enable_vregs for TP gesture mode\n");
 		}
 	} else {
 #endif
@@ -521,6 +526,10 @@ static int dsi_panel_power_off(struct dsi_panel *panel)
 					 mi_get_panel_id_by_dsi_panel(panel) == O10U_PANEL_PB)) {
 				DSI_INFO("mi_dsi_pwr_enable_vregs for TP gesture mode\n");
 				mi_dsi_pwr_enable_vregs(&panel->power_info, false, 2);
+		} else if (panel->mi_cfg.tddi_gesture_flag &&
+					(mi_get_panel_id_by_dsi_panel(panel) == P82_PANEL_PA ||
+					 mi_get_panel_id_by_dsi_panel(panel) == P82_PANEL_PB)) {
+				DSI_INFO("mi_dsi_pwr_enable_vregs for TP gesture mode\n");
 		}
 	} else {
 #endif
@@ -873,6 +882,26 @@ int dsi_panel_set_backlight(struct dsi_panel *panel, u32 bl_lvl)
 		rc = dsi_panel_update_backlight(panel, bl_lvl);
 		break;
 	case DSI_BACKLIGHT_EXTERNAL:
+#ifdef MI_DISPLAY_MODIFY
+		if (mi_get_panel_id(panel->mi_cfg.mi_panel_id) == P82_PANEL_PA ||
+		    mi_get_panel_id(panel->mi_cfg.mi_panel_id) == P82_PANEL_PB) {
+			static bool panel_insert_black_enable = true;
+			if (0 == bl_lvl && panel_insert_black_enable == false) {
+				dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_INSERT_BLACK, false);
+				panel_insert_black_enable = true;
+				DSI_INFO("set insert black before zero backlight\n");
+				usleep_range((6 * 1000), (6 * 1000) + 10);
+			}
+			rc = ktz8866_backlight_update_status(bl_lvl);
+			if (bl_lvl && panel_insert_black_enable == true) {
+				dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_ESD_ON, false);
+				dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_DISABLE_INSERT_BLACK, false);
+				mi_dsi_panel_tigger_dimming_delayed_work(panel);
+				panel_insert_black_enable = false;
+				DSI_INFO("disable insert black , esd on and cabc dimming after none zero backlight\n");
+			}
+		}
+#endif
 		break;
 	case DSI_BACKLIGHT_PWM:
 		rc = dsi_panel_update_pwm_backlight(panel, bl_lvl);
@@ -2559,6 +2588,11 @@ const char *cmd_set_prop_map[DSI_CMD_SET_MAX] = {
 	"mi,mdss-dsi-csc-by-temper-comp-34-36-mode-command",
 	"mi,mdss-dsi-csc-by-temper-comp-36-38-mode-command",
 	"mi,mdss-dsi-csc-by-temper-comp-38-40-mode-command",
+	"qcom,mdss-dsi-timing-switch-video-command",
+	"mi,mdss-dsi-dispparam-pen-clear-command",
+	"mi,mdss-dsi-disable-insert-black-command",
+	"mi,mdss-dsi-insert-black-screen-command",
+	"mi,mdss-dsi-esd-on-command",
 #endif
 };
 
@@ -2715,6 +2749,11 @@ const char *cmd_set_state_map[DSI_CMD_SET_MAX] = {
 	"mi,mdss-dsi-csc-by-temper-comp-34-36-mode-command-state",
 	"mi,mdss-dsi-csc-by-temper-comp-36-38-mode-command-state",
 	"mi,mdss-dsi-csc-by-temper-comp-38-40-mode-command-state",
+	"qcom,mdss-dsi-timing-switch-video-command-state",
+	"mi,mdss-dsi-dispparam-pen-clear-command-state",
+	"mi,mdss-dsi-disable-insert-black-command-state",
+	"mi,mdss-dsi-insert-black-screen-command-state",
+	"mi,mdss-dsi-esd-on-command-state",
 };
 
 const char *cmd_set_update_map[DSI_CMD_UPDATE_MAX] = {
@@ -4703,6 +4742,10 @@ struct dsi_panel *dsi_panel_get(struct device *parent,
 		goto error;
 	}
 
+#ifdef MI_DISPLAY_MODIFY
+	mi_dsi_panel_parse_multi_timing_config(panel);
+#endif
+
 	rc = dsi_panel_parse_dfps_caps(panel);
 	if (rc)
 		DSI_ERR("failed to parse dfps configuration, rc=%d\n", rc);
@@ -5004,7 +5047,8 @@ int dsi_panel_get_mode_count(struct dsi_panel *panel)
 	 */
 	if (panel->panel_mode != DSI_OP_CMD_MODE &&
 		!panel->host_config.ext_bridge_mode &&
-		!panel->panel_mode_switch_enabled)
+		!panel->panel_mode_switch_enabled &&
+		!panel->mi_cfg.multi_timing_enable)
 		count = SINGLE_MODE_SUPPORT;
 
 	panel->num_timing_nodes = count;
@@ -5027,6 +5071,11 @@ int dsi_panel_get_mode_count(struct dsi_panel *panel)
 
 	num_dfps_rates = !panel->dfps_caps.dfps_support ? 1 :
 					panel->dfps_caps.dfps_list_len;
+
+#ifdef MI_DISPLAY_MODIFY
+	if (panel->dfps_caps.dfps_support && panel->mi_cfg.multi_timing_enable)
+		num_video_modes = 1;
+#endif
 
 	/*
 	 * Inflate num_of_modes by fps in dfps.
@@ -5370,6 +5419,7 @@ int dsi_panel_get_mode(struct dsi_panel *panel,
 		if (rc)
 			DSI_ERR("failed to parse dc fps config, rc=%d\n", rc);
 
+		mi_dsi_panel_parse_timing_fps_params(panel, mode, utils);
 #endif
 	}
 
@@ -6454,6 +6504,16 @@ int dsi_panel_post_enable(struct dsi_panel *panel)
 	}
 #endif
 error:
+#ifdef MI_DISPLAY_MODIFY
+	if (mi_get_panel_id(panel->mi_cfg.mi_panel_id) == P82_PANEL_PA ||
+	    mi_get_panel_id(panel->mi_cfg.mi_panel_id) == P82_PANEL_PB) {
+		rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_TIMING_VIDEO_SWITCH, false);
+		if (rc) {
+			DSI_ERR("[%s] failed to update TP fps code setting, rc=%d\n",
+				panel->name, rc);
+		}
+	}
+#endif
 	mutex_unlock(&panel->panel_lock);
 	return rc;
 }

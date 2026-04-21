@@ -37,6 +37,7 @@
 #include "mi_panel_id.h"
 #include "mi_dsi_panel.h"
 #include "mi_disp_lhbm.h"
+#include "mi_backlight_ktz8866.h"
 #endif
 
 #ifdef CONFIG_VIS_DISPLAY
@@ -7972,12 +7973,25 @@ int dsi_display_get_modes_helper(struct dsi_display *display,
 			struct dsi_display_mode *sub_mode =
 					&display->modes[array_idx];
 			u32 curr_refresh_rate;
+			bool multi_timing = false;
+			int j = 0;
 
 			if (!sub_mode) {
 				DSI_ERR("invalid mode data\n");
 				rc = -EFAULT;
 				return rc;
 			}
+
+#ifdef MI_DISPLAY_MODIFY
+			if (dfps_caps.dfps_support && display->panel->mi_cfg.multi_timing_enable) {
+				for (j = 0; j < display_mode.priv_info->mi_per_timing_fps_len; j++) {
+					if (display_mode.priv_info->mi_per_timing_fps[j] == dfps_caps.dfps_list[i])
+						multi_timing = true;
+				}
+				if (!multi_timing)
+					continue;
+			}
+#endif
 
 			memcpy(sub_mode, &display_mode, sizeof(display_mode));
 			array_idx++;
@@ -10418,6 +10432,7 @@ int dsi_display_unprepare(struct dsi_display *display)
 void __init dsi_display_register(void)
 {
 #ifdef MI_DISPLAY_MODIFY
+	mi_backlight_ktz8866_init();
 	mi_disp_feature_init();
 #endif
 	dsi_phy_drv_register();

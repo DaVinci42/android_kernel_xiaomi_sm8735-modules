@@ -386,6 +386,30 @@ int mi_dsi_panel_esd_irq_ctrl_locked(struct dsi_panel *panel, bool enable)
 		DISP_INFO("[%s] esd irq gpio invalid\n", panel->type);
 	}
 
+	if (mi_get_panel_id_by_dsi_panel(panel) == P82_PANEL_PA ||
+	    mi_get_panel_id_by_dsi_panel(panel) == P82_PANEL_PB) {
+		if (gpio_is_valid(mi_cfg->esd_err_irq_gpio_second)) {
+			if (mi_cfg->esd_err_irq_second) {
+				if (enable) {
+					if (!mi_cfg->esd_err_enabled_second) {
+						desc = irq_to_desc(mi_cfg->esd_err_irq_second);
+						if (!irq_settings_is_level(desc))
+							desc->istate &= ~IRQS_PENDING;
+						enable_irq_wake(mi_cfg->esd_err_irq_second);
+						enable_irq(mi_cfg->esd_err_irq_second);
+						mi_cfg->esd_err_enabled_second = true;
+					}
+				} else {
+					if (mi_cfg->esd_err_enabled_second) {
+						disable_irq_wake(mi_cfg->esd_err_irq_second);
+						disable_irq_nosync(mi_cfg->esd_err_irq_second);
+						mi_cfg->esd_err_enabled_second = false;
+					}
+				}
+			}
+		}
+	}
+
 	return 0;
 }
 
@@ -976,6 +1000,39 @@ int mi_dsi_panel_update_cmd_set(struct dsi_panel *panel,
 		DISP_ERROR("[%s] panel cmd[%s] index error\n", panel->type,
 			   cmd_set_prop_map[type]);
 		rc = -EINVAL;
+	}
+
+	return rc;
+}
+
+int mi_dsi_panel_parse_timing_fps_params(struct dsi_panel *panel, struct dsi_display_mode *mode,
+				struct dsi_parser_utils *utils)
+{
+	int rc = 0;
+	struct dsi_display_mode_priv_info *priv_info;
+
+	if (!mode || !mode->priv_info)
+		return -EINVAL;
+
+	if (panel->mi_cfg.multi_timing_enable == false)
+		return 0;
+	priv_info = mode->priv_info;
+
+	priv_info->mi_per_timing_fps_len = utils->count_u32_elems(utils->data, "mi,mdss-dsi-supported-fps-list");
+	if (priv_info->mi_per_timing_fps_len <= 0) {
+		DSI_ERR("not support dfps-list for the panel, rc = %d\n", rc);
+		return 0;
+	}
+
+	priv_info->mi_per_timing_fps = kcalloc(priv_info->mi_per_timing_fps_len, sizeof(u32), GFP_KERNEL);
+	if (!priv_info->mi_per_timing_fps)
+		return -ENOMEM;
+
+	rc = utils->read_u32_array(utils->data,
+		"mi,mdss-dsi-supported-fps-list", priv_info->mi_per_timing_fps, priv_info->mi_per_timing_fps_len);
+	if (rc) {
+		DSI_ERR("unable to read mi,mdss-dsi-supported-fps-list, rc = %d\n", rc);
+		return -EINVAL;
 	}
 
 	return rc;

@@ -453,6 +453,11 @@ enum dsi_cmd_set_type {
 	DSI_CMD_SET_MI_CSC_BY_TEMPER_COMP_34_36_MODE,
 	DSI_CMD_SET_MI_CSC_BY_TEMPER_COMP_36_38_MODE,
 	DSI_CMD_SET_MI_CSC_BY_TEMPER_COMP_38_40_MODE,
+	DSI_CMD_SET_TIMING_VIDEO_SWITCH,
+	DSI_CMD_SET_DISP_PEN_CLEAR,
+	DSI_CMD_SET_DISABLE_INSERT_BLACK,
+	DSI_CMD_SET_INSERT_BLACK,
+	DSI_CMD_SET_ESD_ON,
 #endif
 	DSI_CMD_SET_MAX
 };
@@ -886,6 +891,8 @@ struct dsi_display_mode_priv_info {
 	u32 cmd_update_count[DSI_CMD_UPDATE_MAX];
 	u32 dc_on_6Creg;
 	u32 dc_off_6Creg;
+	u32 *mi_per_timing_fps;
+	u32 mi_per_timing_fps_len;
 #endif
 };
 

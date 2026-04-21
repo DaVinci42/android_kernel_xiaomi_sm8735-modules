@@ -148,6 +148,20 @@ int mi_sde_connector_register_esd_irq(struct sde_connector *c_conn)
 			}
 #endif
 		}
+
+		if (mi_get_panel_id_by_dsi_panel(display->panel) == P82_PANEL_PA ||
+		    mi_get_panel_id_by_dsi_panel(display->panel) == P82_PANEL_PB) {
+			if (display->panel->mi_cfg.esd_err_irq_gpio_second > 0) {
+				rc = request_threaded_irq(display->panel->mi_cfg.esd_err_irq_second,
+					NULL, mi_esd_err_irq_handle,
+					display->panel->mi_cfg.esd_err_irq_flags_second,
+					"esd_err_irq_second", c_conn);
+				if (rc)
+					DISP_ERROR("%s display register esd irq second failed\n", display->display_type);
+				else
+					disable_irq(display->panel->mi_cfg.esd_err_irq_second);
+			}
+		}
 	}
 
 	return rc;
@@ -192,6 +206,9 @@ int mi_sde_connector_debugfs_esd_sw_trigger(void *display)
 	}
 
 	dsi_panel_acquire_panel_lock(panel);
+	if (mi_get_panel_id(panel->mi_cfg.mi_panel_id) == P82_PANEL_PA ||
+	    mi_get_panel_id(panel->mi_cfg.mi_panel_id) == P82_PANEL_PB)
+		dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_INSERT_BLACK, false);
 	atomic_set(&dsi_display->panel->esd_recovery_pending, 1);
 	dsi_panel_release_panel_lock(panel);
 

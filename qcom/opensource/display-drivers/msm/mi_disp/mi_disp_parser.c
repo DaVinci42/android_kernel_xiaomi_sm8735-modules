@@ -45,6 +45,25 @@ int mi_dsi_panel_parse_esd_gpio_config(struct dsi_panel *panel)
 	if (mi_cfg->esd_err_irq_flags)
 		DISP_DEBUG("mi,esd-err-irq-gpio-flag is defined\n");
 
+	mi_cfg->esd_err_irq_gpio_second =
+		of_get_named_gpio(utils->data, "mi,esd-err-irq-gpio-second", 0);
+	if (gpio_is_valid(mi_cfg->esd_err_irq_gpio_second)) {
+		mi_cfg->esd_err_irq_second = gpio_to_irq(mi_cfg->esd_err_irq_gpio_second);
+		rc = gpio_request(mi_cfg->esd_err_irq_gpio_second, "esd_err_irq_gpio_second");
+		if (rc)
+			DISP_ERROR("Failed to request esd irq gpio second %d, rc=%d\n",
+				   mi_cfg->esd_err_irq_gpio_second, rc);
+		else
+			gpio_direction_input(mi_cfg->esd_err_irq_gpio_second);
+	} else {
+		rc = -EINVAL;
+	}
+
+	rc = utils->read_u32(utils->data, "mi,esd-err-irq-gpio-flag-second",
+			     &mi_cfg->esd_err_irq_flags_second);
+	if (mi_cfg->esd_err_irq_flags_second)
+		DISP_DEBUG("mi,esd-err-irq-gpio-flag-second is defined\n");
+
 	return rc;
 }
 
@@ -167,6 +186,13 @@ static void mi_dsi_panel_parse_gamma_read_config(struct dsi_panel *panel)
 			}
 		}
 	}
+}
+
+void mi_dsi_panel_parse_multi_timing_config(struct dsi_panel *panel)
+{
+	struct dsi_parser_utils *utils = &panel->utils;
+	panel->mi_cfg.multi_timing_enable = utils->read_bool(utils->data, "mi,video-mode-multi-timing");
+	DISP_INFO("mi-video-mode-multi-timing: %d\n", panel->mi_cfg.multi_timing_enable);
 }
 
 static int mi_dsi_panel_parse_backlight_config(struct dsi_panel *panel)
