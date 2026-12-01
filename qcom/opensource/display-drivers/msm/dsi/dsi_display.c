@@ -6779,7 +6779,7 @@ int dsi_display_dev_probe(struct platform_device *pdev)
 #endif
 
 #ifdef MI_DISPLAY_MODIFY
-	if (display->panel->panel_mode == DSI_OP_VIDEO_MODE) {
+	if (display->panel && display->panel->panel_mode == DSI_OP_VIDEO_MODE) {
 		device_init_wakeup(&display->pdev->dev, true);
 	}
 #endif
@@ -6816,7 +6816,7 @@ int dsi_display_dev_remove(struct platform_device *pdev)
 	}
 
 #ifdef MI_DISPLAY_MODIFY
-	if (display->panel->panel_mode == DSI_OP_VIDEO_MODE) {
+	if (display->panel && display->panel->panel_mode == DSI_OP_VIDEO_MODE) {
 		device_init_wakeup(&display->pdev->dev, false);
 	}
 #endif
